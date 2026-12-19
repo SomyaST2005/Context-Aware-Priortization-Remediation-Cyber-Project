@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap -sV -O -oX acme.xml 10.0.0.0/16" version="7.94">
+<host><status state="up" reason="echo-reply"/><address addr="203.0.113.10" addrtype="ipv4"/>
+<hostnames><hostname name="www.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="80"><state state="open"/><service name="http" product="nginx" version="1.18.0"/></port>
+<port protocol="tcp" portid="443"><state state="open"/><service name="https" product="nginx" version="1.18.0"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 5.4" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.1.11" addrtype="ipv4"/>
+<hostnames><hostname name="vpn-gw.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="443"><state state="open"/><service name="https" product="OpenVPN Access Server" version="2.8"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 5.10" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.2.21" addrtype="ipv4"/>
+<hostnames><hostname name="app-01.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh" product="OpenSSH" version="8.2"/></port>
+<port protocol="tcp" portid="8080"><state state="open"/><service name="http-proxy" product="Apache Tomcat" version="9.0.30"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 4.15" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.2.22" addrtype="ipv4"/>
+<hostnames><hostname name="app-02.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh" product="OpenSSH" version="7.4"/></port>
+<port protocol="tcp" portid="8443"><state state="open"/><service name="https-alt" product="JBoss WildFly" version="10.1"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 3.10" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.2.31" addrtype="ipv4"/>
+<hostnames><hostname name="ws-hr-01.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds" product="" version=""/></port>
+<port protocol="tcp" portid="3389"><state state="open"/><service name="ms-wbt-server" product="Microsoft Terminal Services" version=""/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Windows 10" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.3.41" addrtype="ipv4"/>
+<hostnames><hostname name="db-01.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh" product="OpenSSH" version="8.2"/></port>
+<port protocol="tcp" portid="5432"><state state="open"/><service name="postgresql" product="PostgreSQL DB" version="9.6.0"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 4.15" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.3.42" addrtype="ipv4"/>
+<hostnames><hostname name="db-02.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="3306"><state state="open"/><service name="mysql" product="MySQL" version="5.5.62"/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Linux 3.10" accuracy="95"/></os>
+</host>
+<host><status state="up" reason="echo-reply"/><address addr="10.0.9.51" addrtype="ipv4"/>
+<hostnames><hostname name="dc-01.acme.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="88"><state state="open"/><service name="kerberos-sec" product="Microsoft Windows Kerberos" version=""/></port>
+<port protocol="tcp" portid="389"><state state="open"/><service name="ldap" product="Microsoft Windows Active Directory LDAP" version=""/></port>
+<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds" product="" version=""/></port>
+<port protocol="tcp" portid="23"><state state="closed"/><service name="telnet"/></port>
+</ports>
+<os><osmatch name="Windows Server 2016" accuracy="95"/></os>
+</host>
+<host><status state="down" reason="echo-reply"/><address addr="10.0.2.99" addrtype="ipv4"/>
+<hostnames><hostname name="printer-02.acme.example" type="PTR"/></hostnames>
+</host>
+<runstats><finished/><hosts up="8" down="1" total="9"/></runstats></nmaprun>

@@ -26,6 +26,7 @@ from backend.app.analysis.chokepoint import compute_chokepoints
 from backend.app.schemas.blast_radius import BlastRadiusResponse
 from backend.app.schemas.chokepoint import ChokepointResponse
 from backend.app.core.database import get_db, engine
+from backend.app.api.ingest_routes import router as ingest_router
 from backend.app.analysis.prioritization import OrderingPolicy, compute_prioritization
 from backend.app.schemas.prioritization import PrioritizationResponse
 from backend.app.analysis.remediation_simulation import (
@@ -60,6 +61,8 @@ app = FastAPI(
     description="A graph-based cybersecurity decision-support system for context-aware vulnerability and remediation prioritization",
     version="0.1.0",
 )
+
+app.include_router(ingest_router)
 
 # Configure CORS
 app.add_middleware(

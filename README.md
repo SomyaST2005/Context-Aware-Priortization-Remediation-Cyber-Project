@@ -30,6 +30,28 @@ Browser → http://localhost:8080
 
 The backend is authoritative for all security calculations; the frontend only visualizes backend results.
 
+## Import your own network (scan-based workflow)
+
+Besides the seeded demo scenario you can build a scenario from scan output.
+Open **Crown Jewel** in the sidebar, or call the API (send each file as the raw
+request body, e.g. `curl --data-binary @file`):
+
+| Step | Endpoint | Input |
+|------|----------|-------|
+| 1. Hosts | `POST /api/import/nmap-hosts?name=...` | Nmap XML (`nmap -sV -O -oX`) |
+| 2. Vulnerabilities | `POST /api/scenarios/{id}/import/vulnerabilities` | JSON or CSV: host, port, cve, cvss, epss, known_exploited |
+| 3. Graph | `POST /api/scenarios/{id}/generate-graph` | rebuilds the attack graph |
+| 4. Remediation actions | `POST /api/scenarios/{id}/generate-remediation-actions` | patch per finding, isolate per asset |
+| 5. Crown jewel paths | `GET /api/scenarios/{id}/crown-jewel/{asset}/attack-paths` | per-request choice, nothing saved |
+| 6. Remediate what-if | `GET .../crown-jewel/{asset}/remediation-impact?remediate_asset=...` and `.../remediation-ranking` | per-request |
+| 7. Save choice | `POST .../crown-jewel/{asset}/apply` (`DELETE .../crown-jewel` clears) | existing pages then use it |
+
+Samples are in `backend/data/samples/` (`hosts_nmap_sample.xml`,
+`vulns_sample.json`, `vulns_sample.csv`). Imports always create a new scenario;
+the seeded scenario is never modified. Edge rules, scoring formulas and known
+limitations are documented in `docs/IMPORT_PIPELINE_NOTES.txt` and at the top of
+`backend/app/ingest/graph_generator.py`.
+
 ## Technology Stack
 
 - **Backend**: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0, SQLite, Alembic, NetworkX, Uvicorn

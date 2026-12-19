@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Bot,
   Bug,
+  Crown,
   Database,
   GitBranch,
   LayoutDashboard,
@@ -34,6 +35,7 @@ const navigation: Array<{ group: string; items: NavItem[] }> = [
       { path: '/assets', label: 'Assets', icon: Server },
       { path: '/findings', label: 'Findings', icon: Bug },
       { path: '/prioritization', label: 'Prioritization', icon: ListOrdered },
+      { path: '/crown-jewel', label: 'Crown Jewel', icon: Crown },
       { path: '/attack-paths', label: 'Attack Paths', icon: GitBranch },
       { path: '/blast-radius', label: 'Blast Radius', icon: Radar },
       { path: '/chokepoints', label: 'Chokepoints', icon: Link2 },

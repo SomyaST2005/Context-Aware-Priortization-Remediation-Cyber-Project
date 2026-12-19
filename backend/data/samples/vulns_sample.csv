@@ -1,0 +1,14 @@
+host,port,cve,title,cvss,epss,known_exploited,attack_vector,attack_complexity,privileges_required,user_interaction,service
+203.0.113.10,443,CVE-2021-23017,nginx resolver off-by-one,7.7,0.05,False,NETWORK,HIGH,NONE,NONE,https
+10.0.1.11,443,CVE-2022-0547,OpenVPN authentication bypass,9.8,0.12,False,NETWORK,LOW,NONE,NONE,https
+10.0.2.21,8080,CVE-2020-1938,Apache Tomcat AJP file read/inclusion (Ghostcat),9.8,0.97,True,NETWORK,LOW,NONE,NONE,http-proxy
+10.0.2.21,8080,CVE-2020-9484,Apache Tomcat session persistence deserialization,7.0,0.55,False,NETWORK,HIGH,NONE,NONE,http-proxy
+10.0.2.21,22,CVE-2023-38408,OpenSSH ssh-agent remote code execution,9.8,0.07,False,NETWORK,LOW,NONE,REQUIRED,ssh
+10.0.2.22,8443,CVE-2017-7525,Jackson-databind deserialization RCE,9.8,0.92,False,NETWORK,LOW,NONE,NONE,https-alt
+10.0.2.22,22,CVE-2018-15473,OpenSSH username enumeration,5.3,0.8,False,NETWORK,LOW,NONE,NONE,ssh
+10.0.2.31,445,CVE-2017-0144,SMBv1 remote code execution (EternalBlue),8.1,0.97,True,NETWORK,HIGH,NONE,NONE,microsoft-ds
+10.0.2.31,3389,CVE-2019-0708,RDP remote code execution (BlueKeep),9.8,0.97,True,NETWORK,LOW,NONE,NONE,ms-wbt-server
+10.0.3.41,5432,CVE-2018-1058,PostgreSQL search_path privilege escalation,8.8,0.04,False,NETWORK,LOW,LOW,NONE,postgresql
+10.0.3.42,3306,CVE-2016-6662,MySQL configuration file injection to RCE,9.8,0.9,False,NETWORK,LOW,NONE,NONE,mysql
+10.0.9.51,445,CVE-2020-1472,Netlogon elevation of privilege (Zerologon),10.0,0.97,True,NETWORK,LOW,NONE,NONE,microsoft-ds
+10.0.9.51,88,CVE-2021-42278,AD sAMAccountName spoofing privilege escalation,8.8,0.6,False,NETWORK,LOW,LOW,NONE,kerberos-sec
