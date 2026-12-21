@@ -61,6 +61,13 @@ export function CrownJewelPage() {
     return map;
   }, [graph]);
   const nameOf = (id: string) => assetNames.get(id) ?? id;
+  const savedCrown = useMemo(
+    () =>
+      (graph?.elements.nodes ?? [])
+        .filter((n) => inferNodeKind(n.data) === 'asset' && n.data.is_crown_jewel === true)
+        .map((n) => String(n.data.name ?? n.data.id)),
+    [graph],
+  );
 
   useEffect(() => {
     setCrownId(null);
@@ -255,9 +262,14 @@ export function CrownJewelPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <h2 className="section-title">
-                {mode === 'attack' ? '2. Click an asset to make it the crown jewel' : '3. Click assets to remediate'}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="section-title">
+                  {mode === 'attack' ? '2. Click an asset to make it the crown jewel' : '3. Click assets to remediate'}
+                </h2>
+                <Badge variant={savedCrown.length ? 'warning' : 'default'}>
+                  {savedCrown.length ? `Saved crown jewel: ${savedCrown.join(', ')}` : 'No crown jewel saved'}
+                </Badge>
+              </div>
             </CardHeader>
             <CardBody>
               <AssetGraphCanvas

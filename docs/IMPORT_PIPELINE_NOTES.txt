@@ -100,3 +100,17 @@ Pre-existing issues found (not caused by this work, left untouched):
 - `datetime.utcnow` deprecation warnings.
 - No `python-multipart` in requirements, so imports take the file as the raw
   request body (`curl --data-binary @file`).
+
+=== Update 2: consistent tidy graph everywhere ===
+- Shared CytoscapeCanvas (used by Attack Paths, Blast Radius, Chokepoints,
+  What-If Simulation, Optimization) now shows the tidy asset-level view by
+  default. Button "Detailed" switches to the ORIGINAL finding-level view,
+  "Tidy" switches back. Original view code is untouched.
+- Tidy canvas highlights: edge-id highlights (paths), finding-id highlights
+  (chokepoints/remediation: owning asset is lit) and asset-only highlights
+  (blast radius: arrows between lit assets). Clicking an asset/arrow calls the
+  page's onNodeSelect/onEdgeSelect as before.
+- Saved crown jewel (is_crown_jewel) is now drawn gold with "CROWN JEWEL" label
+  on every tidy graph, plus a "Saved crown jewel: <name>" badge on the Crown
+  Jewel page. Confirm via GET /api/scenarios/<id>/assets -> is_crown_jewel.
+- Known: Detailed view on the dense generated graph is a hairball (legacy).

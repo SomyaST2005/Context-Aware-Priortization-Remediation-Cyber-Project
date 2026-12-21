@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import cytoscape from 'cytoscape';
 import type { ElementDefinition } from 'cytoscape';
 import type { GraphResponse } from '../../types/api';
@@ -24,7 +24,7 @@ const ZONE_LABEL: Record<string, string> = {
   management: 'MANAGEMENT',
 };
 const COL_GAP = 270;
-const ROW_GAP = 130;
+const ROW_GAP = 140;
 
 interface Underlying {
   findingId: string;
@@ -44,6 +44,7 @@ interface Model {
   elements: ElementDefinition[];
   edges: AssetEdge[];
   assetIds: Set<string>;
+  findingAsset: Map<string, string>;
 }
 
 function buildModel(graph: GraphResponse): Model {
@@ -89,7 +90,7 @@ function buildModel(graph: GraphResponse): Model {
         data: {
           id,
           parent: `zone:${zone}`,
-          label: `${a.name}\n${sub}`,
+          label: `${a.name}\n${sub}${a.is_crown_jewel === true ? '\n★ CROWN JEWEL' : ''}`,
           isEntry: a.is_entry_point === true,
           isCrown: a.is_crown_jewel === true,
         },
@@ -126,30 +127,55 @@ function buildModel(graph: GraphResponse): Model {
       data: { id: ed.id, source: ed.source, target: ed.target, count: ed.items.length, label: '' },
     }),
   );
-  return { elements, edges, assetIds };
+  return { elements, edges, assetIds, findingAsset };
 }
 
 interface Props {
   graph: GraphResponse;
   highlight: Highlight;
   /** Per-edge path counts for the highlighted paths (drives arrow thickness). */
-  edgeInfo: HighlightEdge[];
-  crownId: string | null;
-  fixIds: string[];
-  onAssetClick: (id: string) => void;
+  edgeInfo?: HighlightEdge[];
+  /** Asset picked as crown jewel on the Crown Jewel page. */
+  crownId?: string | null;
+  fixIds?: string[];
+  /** Node (asset or finding id) selected by the host page. */
+  selectedNodeId?: string | null;
+  onAssetClick?: (id: string) => void;
+  /** Called with a backend edge id (the first underlying exploit edge) when an arrow is clicked. */
+  onEdgeClick?: (edgeId: string) => void;
+  /** Extra buttons for the top-right toolbar. */
+  toolbarExtra?: ReactNode;
   height?: number;
 }
 
-export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, onAssetClick, height = 560 }: Props) {
+const NO_EDGE_INFO: HighlightEdge[] = [];
+const NO_FIX: string[] = [];
+
+export function AssetGraphCanvas({
+  graph,
+  highlight,
+  edgeInfo = NO_EDGE_INFO,
+  crownId = null,
+  fixIds = NO_FIX,
+  selectedNodeId = null,
+  onAssetClick,
+  onEdgeClick,
+  toolbarExtra,
+  height = 560,
+}: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const clickRef = useRef(onAssetClick);
+  const edgeClickRef = useRef(onEdgeClick);
+  const modelRef = useRef<Model | null>(null);
   const [version, setVersion] = useState(0);
   const model = useMemo(() => buildModel(graph), [graph]);
 
   useEffect(() => {
     clickRef.current = onAssetClick;
-  }, [onAssetClick]);
+    edgeClickRef.current = onEdgeClick;
+    modelRef.current = model;
+  }, [onAssetClick, onEdgeClick, model]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -189,7 +215,7 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
             label: 'data(label)',
             shape: 'round-rectangle',
             width: 180,
-            height: 62,
+            height: 72,
             'text-wrap': 'wrap',
             'text-valign': 'center',
             'text-halign': 'center',
@@ -206,6 +232,11 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
           },
         },
         { selector: 'node[?isEntry]', style: { 'border-color': '#4ade80', 'background-color': '#10281d' } },
+        {
+          selector: 'node[?isCrown]',
+          style: { 'border-color': '#fbbf24', 'background-color': '#33270c', 'border-width': 3, color: '#fef3c7' },
+        },
+        { selector: 'node.picked', style: { 'border-color': '#ffffff', 'border-width': 4 } },
         {
           selector: 'node.crown',
           style: { 'border-color': '#fbbf24', 'background-color': '#33270c', 'border-width': 4, color: '#fef3c7' },
@@ -266,7 +297,11 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
         { selector: 'edge.show', style: { opacity: 1, 'z-index': 50 } },
       ],
     });
-    cy.on('tap', 'node[!isZone]', (evt) => clickRef.current(evt.target.id()));
+    cy.on('tap', 'node[!isZone]', (evt) => clickRef.current?.(evt.target.id()));
+    cy.on('tap', 'edge', (evt) => {
+      const ed = modelRef.current?.edges.find((x) => x.id === evt.target.id());
+      if (ed && ed.items.length > 0) edgeClickRef.current?.(ed.items[0].exploitEdgeId);
+    });
     cy.on('mouseover', 'edge', (evt) => evt.target.addClass('show'));
     cy.on('mouseout', 'edge', (evt) => evt.target.removeClass('show'));
     cyRef.current = cy;
@@ -288,32 +323,48 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
     return () => ro.disconnect();
   }, []);
 
-  // Highlighting: an arrow A->B is hot when some finding between them is on a highlighted path.
+  // Highlighting. Supports three kinds of highlight coming from the different pages:
+  //  1. path highlights (edge ids, optionally with per-edge counts),
+  //  2. finding highlights (finding node ids),
+  //  3. asset-only highlights (blast radius): arrows between highlighted assets.
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy) return;
     const info = new Map(edgeInfo.map((e) => [e.edge_id, e]));
-    const active = info.size > 0;
+    const edgeMode = highlight.edges.size > 0 || info.size > 0;
+    const hasFinding = [...highlight.nodes].some((n) => model.findingAsset.has(n));
+    const active = edgeMode || highlight.nodes.size > 0;
+    const hasEdge = (id: string) => (info.size > 0 ? info.has(id) : highlight.edges.has(id));
+
     const weights = new Map<string, { w: number; best: boolean; cve: string; n: number }>();
+    const litAssets = new Set<string>();
     model.edges.forEach((ed) => {
       let w = 0;
       let best = false;
       let n = 0;
       let cve = '';
       ed.items.forEach((it) => {
+        let live: boolean;
+        if (edgeMode) live = hasEdge(it.reachEdgeId) && hasEdge(it.exploitEdgeId);
+        else if (hasFinding) live = highlight.nodes.has(it.findingId);
+        else live = highlight.nodes.has(ed.source) && highlight.nodes.has(ed.target);
+        if (!live) return;
         const ex = info.get(it.exploitEdgeId);
-        if (ex && info.has(it.reachEdgeId)) {
-          w += ex.path_count;
-          n += 1;
-          if (!cve || ex.on_best_path) cve = it.cve;
-          if (ex.on_best_path && info.get(it.reachEdgeId)?.on_best_path) best = true;
-        }
+        w += ex ? ex.path_count : 1;
+        n += 1;
+        if (!cve || ex?.on_best_path) cve = it.cve;
+        if (ex?.on_best_path && info.get(it.reachEdgeId)?.on_best_path) best = true;
       });
-      if (n > 0) weights.set(ed.id, { w, best, cve, n });
+      if (n > 0) {
+        weights.set(ed.id, { w, best, cve, n });
+        litAssets.add(ed.source);
+        litAssets.add(ed.target);
+      }
     });
     const maxW = Math.max(1, ...[...weights.values()].map((x) => x.w));
+    const picked = selectedNodeId ? (model.findingAsset.get(selectedNodeId) ?? selectedNodeId) : null;
     cy.batch(() => {
-      cy.elements().removeClass('hot quiet dim crown fix best show');
+      cy.elements().removeClass('hot quiet dim crown fix best show picked');
       model.edges.forEach((ed) => {
         const el = cy.getElementById(ed.id);
         if (el.empty()) return;
@@ -331,13 +382,15 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
       });
       if (active) {
         model.assetIds.forEach((id) => {
-          if (!highlight.nodes.has(id)) cy.getElementById(id).addClass('dim');
+          const owns = [...highlight.nodes].some((n) => model.findingAsset.get(n) === id);
+          if (!highlight.nodes.has(id) && !litAssets.has(id) && !owns) cy.getElementById(id).addClass('dim');
         });
       }
       if (crownId) cy.getElementById(crownId).removeClass('dim').addClass('crown');
       fixIds.forEach((id) => cy.getElementById(id).removeClass('dim').addClass('fix'));
+      if (picked && model.assetIds.has(picked)) cy.getElementById(picked).removeClass('dim').addClass('picked');
     });
-  }, [model, version, highlight, edgeInfo, crownId, fixIds]);
+  }, [model, version, highlight, edgeInfo, crownId, fixIds, selectedNodeId]);
 
   const btn =
     'px-2.5 h-8 text-xs font-medium rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-tertiary)]';
@@ -355,6 +408,7 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
         aria-label="Asset attack graph"
       />
       <div className="absolute top-3 right-3 flex items-center gap-0.5 p-1 rounded-lg bg-[var(--color-bg-secondary)]/90 border border-[var(--color-border-primary)]">
+        {toolbarExtra}
         <button type="button" className={btn} onClick={() => cyRef.current?.fit(undefined, 40)}>Fit</button>
       </div>
       <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-[var(--color-bg-secondary)]/90 border border-[var(--color-border-primary)] text-xs text-[var(--color-text-secondary)]">
@@ -362,7 +416,7 @@ export function AssetGraphCanvas({ graph, highlight, edgeInfo, crownId, fixIds, 
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-[4px] border-2 border-[#fbbf24] bg-[#33270c]" />Crown jewel</span>
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-[4px] border-2 border-dashed border-[#34d399] bg-[#0d2a22]" />To remediate</span>
         <span className="flex items-center gap-1.5"><span className="w-4 h-1 bg-[#facc15]" />Most likely path</span>
-        <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 bg-[#22d3ee]" />Other paths (thicker = more paths use it; hover for CVE)</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 bg-[#22d3ee]" />Highlighted (hover an arrow for its CVE)</span>
       </div>
     </div>
   );
