@@ -12,6 +12,7 @@ import { ChokepointsPage } from './features/chokepoints/ChokepointsPage';
 import { RemediationPage } from './features/remediation/RemediationPage';
 import { OptimizationPage } from './features/optimization/OptimizationPage';
 import { ExplanationPage } from './features/explanation/ExplanationPage';
+import { CrownJewelPage } from './features/crown-jewel/CrownJewelPage';
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="assets" element={<AssetsPage />} />
             <Route path="findings" element={<FindingsPage />} />
             <Route path="prioritization" element={<PrioritizationPage />} />
+            <Route path="crown-jewel" element={<CrownJewelPage />} />
             <Route path="attack-paths" element={<AttackPathsPage />} />
             <Route path="blast-radius" element={<BlastRadiusPage />} />
             <Route path="chokepoints" element={<ChokepointsPage />} />

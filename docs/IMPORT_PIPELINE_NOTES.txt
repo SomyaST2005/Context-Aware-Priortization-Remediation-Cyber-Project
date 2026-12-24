@@ -1,0 +1,116 @@
+# Scan-import pipeline: progress and deferred items
+
+Working notes for the host-discovery -> vuln-report -> auto-graph -> crown-jewel
+-> attack-path -> remediation-toggle feature set. Rule: one feature at a time,
+tested, then committed, with nothing existing broken or removed.
+
+## Feature status
+| # | Feature | Status |
+|---|---------|--------|
+| 1 | Nmap XML host import -> new scenario + assets + services | built, tested |
+| 2 | Vulnerability report import (JSON/CSV) -> vulns + findings | built, tested |
+| 3 | Auto graph generation (rule-based edges, cost/probability) | built, tested |
+| 4 | Crown jewel selection (per-request, in-memory graph copy) | built, tested |
+| 5 | Attack path highlighting for the chosen crown jewel | built, tested |
+| 6 | Attack / Remediate toggle with recalculated priorities | built, tested |
+| 7 | Integration (Blast Radius, Chokepoints, Optimization, AI Explanation) + UI + docs | built, tested (UI type-checked and built, not clicked through) |
+
+## Deferred items (do not forget)
+Feature-specific:
+- F1/F2: No frontend upload UI yet (API only). Add with F4-F7 UI work.
+- F1: Asset type is a heuristic. A VPN gateway exposing only 443 is classed as
+  `web_server`. Revisit in F3 if edge rules depend on it.
+- F1: Imported assets get owner `unassigned`; criticality is a type-based default.
+- F1: A scan with no network info can't tell zones apart: zone comes from asset
+  type; non-private IPs are `external`. Documentation ranges (203.0.113.0/24)
+  count as private to Python's `ipaddress`.
+- F2: `remediation_effort` is not set by the import (left null). Remediation and
+  optimization may need it; decide in F6/F7.
+- F2: Only the simple JSON/CSV format. Nessus / OpenVAS / Nuclei formats later.
+- F2: Vulnerability import is only allowed on scenarios created by host import
+  (guard so seeded scenarios are never modified).
+- F2: Sample CVE data is illustrative: product/version/CVE pairings are not
+  guaranteed to be exact.
+- F3: Entry-point assets are the attack's starting node, so their OWN vulnerabilities
+  are not modelled as a step (no "internet" node; validators allow only
+  asset/vulnerability/finding nodes). Patching an entry host therefore removes
+  paths that go THROUGH it, not the initial foothold. Revisit in F5/F6
+  (options: virtual internet node, or treat entry findings as a first hop).
+- F3: Only vulnerability-driven edges are generated. Plain reachability with no
+  vuln, stolen credentials, trust and privilege-escalation edges are not.
+- F3: Zone adjacency (ZONE_ADJACENCY) and the cost/probability formulas live in
+  `backend/app/ingest/graph_generator.py`; they are first-cut defaults to tune.
+- F3: Existing BFS `find_attack_paths` re-walks the graph for every query
+  (~2s for max_paths=1000 on 8 hosts / 96 edges); it may get slow on large
+  networks. F5 should use its own bounded enumeration instead of changing it.
+- F3: Graph regeneration is explicit (POST generate-graph); it is not
+  triggered automatically after imports. Chain them in the UI (F7).
+- F3: Findings on ports not seen open by discovery still get edges, with
+  reachability probability halved (reported as findings_on_unseen_ports).
+- F5: The dense generated graph has a huge number of simple paths (8 hosts:
+  18 at depth 4, 5,880 at depth 10, 17k+ at depth 12). Enumeration is bounded
+  (max_paths, depth, 200k expansions) and flagged `truncated`; the cheapest
+  path is always exact. When truncated, per-edge/per-finding `path_count`s are
+  a sample (DFS order), not exact. For exact "does anything remain" answers
+  (F6) use reachability, not the counts.
+- F5: Path-count quality: consider ranking/pruning to paths that are not
+  dominated (e.g. one best path per distinct set of exploited findings).
+- F6: "Remediate asset" = fix every active finding on it (in-memory only). Not yet
+  modelled: isolate/segment asset, remove a network path, per-finding effort
+  (remediation_effort is null) or cost-aware ranking (impact per unit effort).
+  Ranking uses: all paths eliminated > easy paths eliminated > paths eliminated >
+  fewer findings to fix. "Easy" = path at least half as likely (product of edge probabilities) as the easiest baseline path.
+- F6: Defaults depth 10 / max_paths 10000 are exact on the sample (5,880 paths)
+  but will report counts_exact=false on bigger networks (counts then sampled).
+- F6: Remediating an ENTRY host's findings barely helps in the ranking (see F3
+  note: entry foothold is not modelled) -> top fix for the VPN gateway shows
+  "no effect". Revisit with an internet node.
+- F6: Does not yet reuse the existing /simulate endpoints; F7 should decide
+  how the "Remediate" selection feeds the existing simulation/optimization.
+- F7: The new frontend page (Crown Jewel) passes tsc and `vite build` and its API
+  calls were exercised against a live server, but nobody has clicked through it
+  in a browser yet. Do a manual pass: import both samples, click assets in
+  Attack mode, switch to Remediate, click assets / ranking rows.
+- F7: oxlint reports 4 `set-state-in-effect` warnings on the new page (same
+  pattern as the existing Attack Paths page).
+- F7: Existing analyses are slow on the dense generated graph (simulate ~6 s
+  for one action on 8 hosts; the 10 integration tests take ~30 s). Needs a
+  performance pass before using on large networks.
+- F7: Remediate toggle in the UI selects ASSETS only (backend also supports
+  single findings via `remediate_finding`). The "Prepare remediation actions"
+  button is what lets Simulation/Optimization/Explanation run on a scan scenario.
+- F7: The page runs the whole pipeline on import (hosts -> vulns -> graph ->
+  actions). Re-importing the same scenario name returns 409; rename it.
+- F7: Deleting an imported scenario in the UI leaves orphan rows (see pre-existing
+  issues), so the same name cannot be re-imported afterwards.
+- F4 (done): crown jewel selection must NOT persist `is_crown_jewel` to the DB.
+- F6: Remediate-asset needs ad-hoc (non-persisted) actions; check
+  `resolve_simulation_action` / `SimulationRequest`, which resolve actions from
+  DB ids today.
+
+Pre-existing issues found (not caused by this work, left untouched):
+- `DELETE /api/scenarios/{id}` removes only the scenario row, leaving its assets,
+  findings, edges and (now) asset_services behind. Re-importing with the same
+  scenario id then returns 409 "left over". Fix deliberately, later.
+- `SimulationRequest` has duplicate field declarations; `main.py` has a
+  mis-indented `path_mode` line.
+- Tests (original ones) depend on a pre-seeded live SQLite DB (no `conftest.py`);
+  new tests use an isolated in-memory DB.
+- Root-level debris scripts (`debug.py`, `fix_*.py`, `inspect_graph.py`).
+- `datetime.utcnow` deprecation warnings.
+- No `python-multipart` in requirements, so imports take the file as the raw
+  request body (`curl --data-binary @file`).
+
+=== Update 2: consistent tidy graph everywhere ===
+- Shared CytoscapeCanvas (used by Attack Paths, Blast Radius, Chokepoints,
+  What-If Simulation, Optimization) now shows the tidy asset-level view by
+  default. Button "Detailed" switches to the ORIGINAL finding-level view,
+  "Tidy" switches back. Original view code is untouched.
+- Tidy canvas highlights: edge-id highlights (paths), finding-id highlights
+  (chokepoints/remediation: owning asset is lit) and asset-only highlights
+  (blast radius: arrows between lit assets). Clicking an asset/arrow calls the
+  page's onNodeSelect/onEdgeSelect as before.
+- Saved crown jewel (is_crown_jewel) is now drawn gold with "CROWN JEWEL" label
+  on every tidy graph, plus a "Saved crown jewel: <name>" badge on the Crown
+  Jewel page. Confirm via GET /api/scenarios/<id>/assets -> is_crown_jewel.
+- Known: Detailed view on the dense generated graph is a hairball (legacy).

@@ -4,6 +4,7 @@ import type { ElementDefinition } from 'cytoscape';
 import dagre from 'cytoscape-dagre';
 import type { GraphResponse } from '../../types/api';
 import { inferNodeKind, nodeLabel, edgeKind } from './graphModel';
+import { AssetGraphCanvas } from '../crown-jewel/AssetGraphCanvas';
 
 cytoscape.use(dagre);
 
@@ -122,10 +123,36 @@ function toElements(graph: GraphResponse, hideVulns: boolean): ElementDefinition
 }
 
 /**
- * Shared Cytoscape canvas. Left-to-right layered (dagre) layout so attacks flow
- * from entry points to crown jewels. Edge labels show on hover / selection.
+ * Shared graph canvas used by every analysis page. Shows the tidy asset-level
+ * view by default (assets in network-zone lanes) and can switch to the
+ * detailed finding-level view with the toolbar button.
  */
-export function CytoscapeCanvas({
+export function CytoscapeCanvas(props: CytoscapeCanvasProps) {
+  const [view, setView] = useState<'tidy' | 'detailed'>('tidy');
+  const btn =
+    'px-2.5 h-8 text-xs font-medium rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-tertiary)]';
+  if (view === 'tidy') {
+    return (
+      <AssetGraphCanvas
+        graph={props.graph}
+        highlight={props.highlight ?? EMPTY_HIGHLIGHT}
+        selectedNodeId={props.selectedNodeId ?? null}
+        onAssetClick={(id) => props.onNodeSelect?.(id)}
+        onEdgeClick={(id) => props.onEdgeSelect?.(id)}
+        height={props.height ?? 520}
+        toolbarExtra={
+          <button type="button" className={btn} onClick={() => setView('detailed')} title="Show findings as separate nodes">
+            Detailed
+          </button>
+        }
+      />
+    );
+  }
+  return <DetailedCanvas {...props} onTidy={() => setView('tidy')} />;
+}
+
+/** Original finding-level view (left-to-right layered dagre layout). */
+function DetailedCanvas({
   graph,
   highlight = EMPTY_HIGHLIGHT,
   selectedNodeId = null,
@@ -134,7 +161,8 @@ export function CytoscapeCanvas({
   onEdgeSelect,
   hideVulnerabilities = true,
   height = 520,
-}: CytoscapeCanvasProps) {
+  onTidy,
+}: CytoscapeCanvasProps & { onTidy: () => void }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const callbacksRef = useRef({ onNodeSelect, onEdgeSelect });
@@ -418,6 +446,7 @@ export function CytoscapeCanvas({
         >
           CVEs
         </button>
+        <button type="button" className={`${toolBtn} w-auto px-2.5 text-xs`} onClick={onTidy} title="Back to the tidy asset view">Tidy</button>
         <button type="button" className={`${toolBtn} w-auto px-2.5 text-xs`} onClick={() => cyRef.current?.fit(undefined, 48)} aria-label="Fit graph to view">Fit</button>
         <button type="button" className={`${toolBtn} w-auto px-2.5 text-xs`} onClick={() => { cyRef.current?.reset(); cyRef.current?.fit(undefined, 48); }} aria-label="Reset view">Reset</button>
       </div>
